@@ -1,0 +1,31 @@
+SPAMGUARD ARCHITECTURE & INTEGRATION
+====================================
+
+This document explains the technical integration between the FastAPI backend and the HTML/JS frontend for the Email Spam Detection model.
+
+---
+
+1. THE BACKEND (FastAPI - `app.py`)
+-----------------------------------
+The backend acts as the bridge to your Machine Learning model. 
+- Framework: We use FastAPI, a modern, high-performance API framework.
+- Loading Models: On startup, `app.py` loads `model.pkl` and `vectorizer.pkl` into memory. By doing this once at startup, predictions are incredibly fast because there's no disk reading per user request.
+- Serving UI files: The line `app.mount("/static", ...)` allows FastAPI to serve the CSS and JS files securely. The root route `GET /` serves the `index.html` file. Thus, no separate web server (like Nginx or Apache) is strictly required for local development.
+- The Endpoint: `POST /predict`
+  - It expects an incoming JSON object containing the email content: {"text": "Hello friend..."}
+  - It extracts the text, runs it through `vectorizer.transform()` to convert it to numerical features, and then pushes it to `model.predict()`.
+  - It packages the result back into JSON (e.g., {"is_spam": true, "label": "Spam Detected", "confidence": "99%"}) and sends it back to the frontend.
+
+2. THE FRONTEND (HTML/CSS/JS)
+-----------------------------
+The frontend is built to be a responsive Single Page Application (SPA).
+- Structure (`static/index.html`): Defines the semantic layout of the card, input textarea, and hidden result panels.
+- Aesthetics (`static/style.css`): Uses state-of-the-art CSS properties like CSS variables, flexbox, glassmorphism (`backdrop-filter: blur`), glowing shadows, and micro-animations to give it a premium feel.
+- Interactivity (`static/script.js`):
+  - When the user clicks the "Run Analysis" button (or hits CMD+Enter), JavaScript prevents the page from reloading.
+  - It triggers a loading state, hiding old results and showing a CSS spinner.
+  - It utilizes the browser's native `fetch()` API to make an HTTP POST request to the `/predict` backend endpoint.
+  - While waiting for the backend, the user sees the "Analyzing..." animation.
+  - Once the backend replies with the prediction JSON, JavaScript updates the DOM (colors, text, icons) based on whether `is_spam` is true or false.
+
+By decoupling the logic cleanly, we have a fast, asynchronous user experience.
